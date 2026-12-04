@@ -110,6 +110,7 @@ $("lancer").addEventListener("click", async () => {
   } catch (e) { $("err").textContent = e.message; $("err").hidden = false; }
 });
 $("stop").addEventListener("click", () => scanId && api(`/api/scans/${scanId}/arreter`, {method: "POST"}));
+$("nouveau2").addEventListener("click", () => { $("nouveau").click(); $("side").scrollTop = 0; });
 $("nouveau").addEventListener("click", () => {
   clearInterval(poll); scanId = null; resultats = []; couche.clearLayers(); fermerFiche(); ecrireMem({scan: null});
   $("p-scan").hidden = false; $("p-run").hidden = true; $("p-res").hidden = true; $("histo").value = ""; $("legend").innerHTML = "";
