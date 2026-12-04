@@ -68,6 +68,18 @@ GROUPES = {
     ),
 }
 
+# Recherches Google Maps par groupe (requêtes « catégorie », limitées à la zone)
+REQUETES_GOOGLE = {
+    "restauration": ["restaurant", "bar café", "boulangerie pâtisserie salon de thé"],
+    "beaute": ["coiffeur barbier", "institut de beauté onglerie", "spa massage"],
+    "batiment": ["plombier électricien chauffagiste", "serrurier menuisier vitrier", "entreprise de rénovation peintre maçon"],
+    "garages": ["garage automobile", "carrosserie pneus contrôle technique"],
+    "commerces": ["boutique magasin", "boucherie fromagerie épicerie fine caviste", "fleuriste opticien bijouterie"],
+    "sante": ["kinésithérapeute ostéopathe", "dentiste cabinet médical", "salle de sport yoga"],
+    "hebergement": ["hôtel", "chambre d'hôtes location de vacances"],
+    "services": ["agence immobilière", "pressing photographe auto-école", "agence de voyage expert-comptable avocat"],
+}
+
 
 def groupe_overture(basic, hierarchy):
     """Renvoie la clé du groupe d'un lieu Overture, ou None."""

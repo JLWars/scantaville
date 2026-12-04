@@ -126,6 +126,13 @@ table.crit{width:100%;border-collapse:collapse;font-size:13px}table.crit th,tabl
 .gbloc button:disabled{opacity:.55;cursor:default}
 .gauto{margin:4px 0 8px}.gauto b{color:var(--warn)}
 
+.gsrc{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--panel)}
+.g-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 2px}
+.g-opts label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.g-opts select,.g-opts input,#cle-scan{font:inherit;color:var(--ink);padding:5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);min-width:0}
+#g-cle-form .row2{display:flex;gap:6px}#cle-scan{flex:1}
+.recharger{margin:6px 0}
+
 .top-actions{display:flex;gap:8px;align-items:center}
 #maj{white-space:nowrap}
 .maj-voile{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999}

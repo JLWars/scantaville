@@ -67,6 +67,15 @@ Dans le dossier `ScanTaVille` de ton dossier personnel (`~/ScanTaVille` sur Mac)
 - **Vitesse mobile (Lighthouse)** : installe Node.js (https://nodejs.org), puis tape `sudo npm install -g lighthouse` dans le Terminal. Sans Lighthouse, les critères de vitesse sont marqués « non évalué » et la couverture de l'audit baisse d'environ 10 points.
 - **Autorité (liens entrants)** : place le fichier `cc_ranks.tsv` (graphe Common Crawl filtré) dans ce même dossier `~/ScanTaVille`. Sans lui, l'autorité est « non évaluée ». La procédure est dans `audit/LISEZMOI.md` du projet.
 
+## Scan à partir de Google Maps (recommandé)
+
+Case « Partir de Google Maps » cochée, l'appli cherche les commerces de la zone sur Google Maps. Elle ne garde que ceux qui sont ouverts et qui atteignent la note minimale et le nombre d'avis choisis (4 étoiles et 20 avis par défaut). Elle vérifie ensuite leur site : absent, réseau social seul, domaine mort, ou SEO faible selon le mode. Chaque commerce est rattaché à sa fiche Sirene quand c'est possible : SIRET, raison sociale, mention « Ne pas démarcher ».
+
+- Coût : environ 15 à 40 recherches Google par scan, sur 1 000 gratuites par mois. L'appli s'arrête à 900. Au-delà, Google facture 35 $ les 1 000 recherches, mais l'appli ne dépasse pas sans que tu montes le plafond.
+- Ce qui est enregistré : l'identifiant Google du lieu, les données Sirene, la situation du site, les audits et tes vérifications. Les noms, notes, avis, adresses et téléphones Google ne sont pas enregistrés, car les conditions de Google l'interdisent. Après une relance, le bouton « Recharger les noms et notes Google » les redemande, à raison d'un appel par commerce.
+- L'export CSV contient les données Sirene et un lien vers chaque fiche Google Maps. Il ne contient pas les notes Google.
+- Case décochée : ancien scan sur les sources ouvertes (Overture et Sirene), sans clé Google.
+
 ## Notes Google (étoiles), gratuites avec plafond
 
 L'appli peut demander à Google la note et le nombre d'avis des entreprises affichées. Google offre 1 000 demandes par mois. L'appli s'arrête d'elle-même à 900 recherches et 900 fiches par mois. La limite par jour ci-dessous bloque en plus côté Google. Tu restes donc à 0 €.

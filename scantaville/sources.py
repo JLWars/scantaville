@@ -129,6 +129,8 @@ def _get(params, essais=int(os.environ.get("SCANTAVILLE_ESSAIS", "8"))):
 
 def sirene_zone(lat, lon, r_m, groupes, max_pages=60, progres=None):
     """Établissements actifs des groupes demandés dans le cercle. Renvoie (liste, tronque)."""
+    if os.environ.get("SCANTAVILLE_TEST_SANS_SIRENE"):  # tests hors ligne uniquement
+        return [], False
     naf = sorted({c for g in groupes for c in GROUPES[g]["naf"]})
     out, vus, tronque = [], set(), False
     # l'API accepte une liste de codes NAF ; on les envoie par paquets pour garder des URL courtes

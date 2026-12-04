@@ -50,10 +50,15 @@ class ScanDemande(BaseModel):
     chercher_site: bool = True
     seuil_seo: int = Field(default=50, ge=0, le=100)
     max_audits: int = Field(default=25, ge=1, le=200)
+    source: str = Field(default="ouvertes", pattern="^(ouvertes|google)$")
+    note_min: float = Field(default=4.0, ge=0, le=5)
+    avis_min: int = Field(default=20, ge=0, le=100000)
 
 
 @app.post("/api/scans")
 def nouveau_scan(d: ScanDemande):
+    if d.source == "google" and not google.cle():
+        raise HTTPException(400, "Enregistre d'abord ta clé Google (bloc « Clé Google » du formulaire).")
     if base.ligne("SELECT id FROM scans WHERE statut='en_cours'"):
         raise HTTPException(409, "Un scan est déjà en cours. Attends la fin ou arrête-le.")
     return {"id": scan.lancer(d.model_dump())}
@@ -94,7 +99,7 @@ def supprimer_scan(sid: int):
 
 RES_SQL = """SELECT e.id, e.nom, e.groupe, e.categorie, e.lat, e.lon, e.adresse, e.code_postal, e.commune, e.telephone,
   e.siret, e.raison_sociale, e.site_statut, e.site_url, e.presence, e.opposition, e.chaine, e.sources, e.date_creation, e.effectif,
-  e.plateformes, e.confiance, e.naf,
+  e.plateformes, e.confiance, e.naf, e.google_place_id,
   r.retenue, r.motif, a.seo, a.geo, a.global_, a.statut AS audit_statut, v.doc AS verif
   FROM scan_resultats r JOIN entreprises e ON e.id = r.entreprise_id
   LEFT JOIN audits a ON a.entreprise_id = e.id LEFT JOIN verifs v ON v.entreprise_id = e.id
@@ -114,7 +119,18 @@ def _res(r):
         r["plateformes"] = []
     r["groupe_nom"] = GROUPES.get(r.get("groupe"), {}).get("nom")
     r["site_libelle"] = sites.LIBELLES.get(r.get("site_statut"), "Non vérifié")
-    r["google"] = google._notes.get(r["id"])
+    r["nom_officiel"] = r.get("nom")
+    # données enregistrées (sources ouvertes), seules exportées en CSV ; les données Google restent à l'écran
+    r["off"] = {k: r.get(k) for k in ("adresse", "code_postal", "commune", "telephone")}
+    g = google.de_place(r.get("google_place_id"))
+    if g:
+        r = google.completer(r)
+        r["google"] = g
+    else:
+        r["google"] = google._notes.get(r["id"])
+    if not r.get("nom"):
+        r["nom"] = "Fiche Google à recharger"
+        r["a_recharger"] = True
     return r
 
 
@@ -149,7 +165,12 @@ def fiche(eid: str):
         raise HTTPException(404)
     e["groupe_nom"] = GROUPES.get(e.get("groupe"), {}).get("nom")
     e["site_libelle"] = sites.LIBELLES.get(e.get("site_statut"), "Non vérifié")
-    e["google"] = google._notes.get(eid)
+    if google.de_place(e.get("google_place_id")):
+        e = google.completer(e)
+    else:
+        e["google"] = google._notes.get(eid)
+    if not e.get("nom"):
+        e["nom"] = "Fiche Google à recharger"
     return e
 
 

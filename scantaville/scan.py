@@ -127,7 +127,17 @@ def _scan(sid, p):
     groupes = [g for g in p.get("groupes") or [] if g in GROUPES] or [k for k, g in GROUPES.items() if g["defaut"]]
     lat, lon, r = float(p["lat"]), float(p["lon"]), int(p["rayon_m"])
     cpt = {}
+    if p.get("source") == "google":
+        ents = _entreprises_google(sid, p, groupes, lat, lon, r, cpt, stop)
+    else:
+        ents = _entreprises_ouvertes(sid, p, groupes, lat, lon, r, cpt, stop)
+    if ents is None:
+        return _fin(sid, cpt, "arrete")
+    return _suite(sid, p, ents, lat, lon, cpt, stop)
 
+
+def _entreprises_ouvertes(sid, p, groupes, lat, lon, r, cpt, stop):
+    """Entreprises de la zone d'après les sources ouvertes (Overture + Sirene)."""
     maj(sid, etape="Lecture des lieux Overture et des établissements Sirene", progression=0.03)
 
     def prog_sirene(k, n, page, pages):
@@ -143,7 +153,7 @@ def _scan(sid, p):
     cpt["sirene"] = len(si)
     cpt["sirene_tronque"] = tronque
     if stop.is_set():
-        return _fin(sid, cpt, "arrete")
+        return None
 
     maj(sid, etape="Rapprochement des sources", progression=0.22)
     ents = fusionner(ov, si)
@@ -154,6 +164,92 @@ def _scan(sid, p):
     for e in ents:
         base.enregistrer_entreprise(e)
 
+    return ents
+
+
+def rapprocher_sirene(lieux, si):
+    """Associe chaque lieu Google à un établissement Sirene (moins de 120 m et nom proche)."""
+    pris = set()
+    for l in lieux:
+        no = norm(l["nom"])
+        best, bs = None, 0
+        for i, s in enumerate(si):
+            if i in pris or sources.distance_m(l["lat"], l["lon"], s["lat"], s["lon"]) > 120:
+                continue
+            noms = [norm(s["nom"]), norm(s["raison_sociale"])] + [norm(x) for x in s.get("enseignes") or []]
+            sc = max(fuzz.ratio(no, n) if n and no else 0 for n in noms)
+            sc = max(sc, max(fuzz.partial_ratio(no, n) if n and no and min(len(n), len(no)) >= 5 else 0 for n in noms) - 8,
+                     max(fuzz.token_set_ratio(no, n) if n and no else 0 for n in noms) - 8)
+            if sc > bs:
+                best, bs = i, sc
+        if best is not None and bs >= 80:
+            pris.add(best)
+            l["sirene"] = si[best]
+
+
+def _entreprises_google(sid, p, groupes, lat, lon, r, cpt, stop):
+    """Commerces actifs et bien notés sur Google Maps, rattachés à Sirene (SIRET, opposition à la prospection).
+
+    Conditions de Google : seuls l'identifiant du lieu et nos propres constats sont enregistrés ;
+    nom, note, avis, téléphone et adresse Google restent en mémoire."""
+    from . import google
+    note_min, avis_min = float(p.get("note_min") or 4), int(p.get("avis_min") or 0)
+    maj(sid, etape="Recherche des commerces sur Google Maps", progression=0.03)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        f_si = pool.submit(sources.sirene_zone, lat, lon, r, set(groupes))
+
+        def prog(fait, total, n):
+            maj(sid, etape=f"Google Maps : recherche {fait} sur {total}, {n} commerce(s) retenu(s) pour l'instant",
+                progression=0.03 + 0.15 * fait / max(total, 1))
+        lieux, n_req, message = google.rechercher_zone(lat, lon, r, groupes, note_min, avis_min, progres=prog, stop=stop)
+        cpt.update(google_recherches=n_req, google=len(lieux), note_min=note_min, avis_min=avis_min)
+        if message:
+            cpt["google_message"] = message
+        if stop.is_set():
+            return None
+        maj(sid, etape="Établissements Sirene de la zone (SIRET, opposition à la prospection)", progression=0.19)
+        try:
+            si, tronque = f_si.result()
+        except Exception as ex:  # noqa: BLE001
+            traceback.print_exc()
+            si, tronque = [], False
+            cpt["sirene_erreur"] = str(ex)[:200]
+    cpt["sirene"] = len(si)
+    cpt["sirene_tronque"] = tronque
+    rapprocher_sirene(lieux, si)
+    ents = []
+    for l in lieux:
+        s = l.get("sirene")
+        if s:
+            # données Sirene (ouvertes) enregistrées ; le nom Google sert seulement à l'affichage
+            rec = dict(id=s["siret"], groupe=l["groupe"], nom=s["nom"], lat=s["lat"], lon=s["lon"], adresse=s["adresse"],
+                       code_postal=s["code_postal"], commune=s["commune"], siret=s["siret"], raison_sociale=s["raison_sociale"],
+                       naf=s["naf"], date_creation=s["date_creation"], effectif=sources.EFFECTIFS.get(s.get("effectif")),
+                       opposition=1 if s["opposition"] else 0, chaine=1 if s.get("chaine") else 0,
+                       sources=["Google Maps", "Sirene"], google_place_id=l["id"])
+        else:
+            rec = dict(id="G" + l["id"], groupe=l["groupe"], sources=["Google Maps"], google_place_id=l["id"])
+        rec["secteur_audit"] = GROUPES[l["groupe"]]["secteur_audit"]
+        base.enregistrer_entreprise(rec)
+        e = dict(rec)
+        # pour la vérification du site : nom, téléphone, site déclaré et commune connus de Google (en mémoire)
+        e.update(nom=l["nom"], telephone=l.get("telephone"), site_declare=l.get("site"),
+                 lat=l["lat"], lon=l["lon"], commune=rec.get("commune") or _commune(l.get("adresse")))
+        ents.append(e)
+    cpt["entreprises"] = len(ents)
+    cpt["rattachees_sirene"] = sum(1 for l in lieux if l.get("sirene"))
+    cpt["opposition"] = sum(1 for e in ents if e.get("opposition"))
+    cpt["chaines"] = sum(1 for e in ents if e.get("chaine"))
+    maj(sid, compteurs=cpt)
+    return ents
+
+
+def _commune(adresse):
+    m = re.search(r"\b\d{5}\s+([^,]+)", adresse or "")
+    return m.group(1).strip() if m else None
+
+
+def _suite(sid, p, ents, lat, lon, cpt, stop):
     # --- Situation du site de chaque entreprise
     chercher = bool(p.get("chercher_site", True))
     a_verifier = []
@@ -201,6 +297,9 @@ def _scan(sid, p):
     maxi = int(p.get("max_audits", 25))
     avec = [e for e in ents if e.get("site_statut") == "site" and e.get("site_url") and not e.get("chaine")]
     avec.sort(key=lambda e: sources.distance_m(lat, lon, e["lat"], e["lon"]))
+    if p.get("source") == "google":
+        from . import google
+        avec.sort(key=lambda e: -((google.de_place(e.get("google_place_id")) or {}).get("avis") or 0))
     cible = avec[:maxi]
     cpt["sites_a_auditer"] = len(avec)
     cpt["audites"] = 0
@@ -216,7 +315,8 @@ def _scan(sid, p):
         old = base.ligne("SELECT date, doc FROM audits WHERE entreprise_id=?", (e["id"],))
         if old and _recent(old["date"], 30) and json.loads(old["doc"]).get("url") and p.get("reutiliser", True):
             return e, json.loads(old["doc"])
-        a = auditer(base.entreprise(e["id"]))
+        from . import google
+        a = auditer(google.completer(base.entreprise(e["id"])))
         base.enregistrer_audit(e["id"], a)
         return e, a
 

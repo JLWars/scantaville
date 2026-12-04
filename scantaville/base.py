@@ -89,7 +89,7 @@ def ligne(sql, params=()):
 COLS_ENT = ["nom", "groupe", "secteur_audit", "categorie", "lat", "lon", "adresse", "code_postal", "commune",
             "telephone", "siret", "raison_sociale", "naf", "date_creation", "effectif", "overture_id", "sources",
             "site_declare", "presence", "site_statut", "site_url", "site_detail", "site_verifie_le", "opposition",
-            "fermee", "chaine", "plateformes", "confiance"]
+            "fermee", "chaine", "plateformes", "confiance", "google_place_id"]
 
 
 def enregistrer_entreprise(e):

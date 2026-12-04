@@ -23,6 +23,19 @@
         <ul class="sugg" id="sugg" hidden></ul>
       </div>
 
+      <div class="field gsrc" id="gsrc">
+        <label class="tick"><input type="checkbox" id="src-google" checked> <span><b>Partir de Google Maps</b> : seulement les commerces actifs et bien notés</span></label>
+        <div class="g-opts" id="g-opts">
+          <label for="note-min">Note minimale<select id="note-min"><option value="3.5">3,5 ★</option><option value="4" selected>4 ★</option><option value="4.5">4,5 ★</option></select></label>
+          <label for="avis-min">Avis minimum<input id="avis-min" type="number" min="0" step="5" value="20"></label>
+        </div>
+        <div id="g-cle-form" hidden>
+          <p class="hint">Colle ta clé API Google Places. Elle reste sur cet ordinateur. Les étapes pour l'obtenir sont dans le LISEZMOI, partie « Notes Google ».</p>
+          <div class="row2"><input id="cle-scan" type="password" autocomplete="off" placeholder="AIza…"><button class="ghost" id="cle-scan-ok" type="button">Enregistrer</button></div>
+        </div>
+        <p class="hint" id="g-quota"></p>
+      </div>
+
       <div class="field">
         <span class="lab">Je cherche</span>
         <div class="seg" role="radiogroup" aria-label="Type de scan">
@@ -65,7 +78,7 @@
 
     <section class="panel res" id="p-res" hidden>
       <div class="res-h">
-        <div><b id="res-titre"></b><p class="hint" id="res-sous"></p></div>
+        <div><b id="res-titre"></b><p class="hint" id="res-sous"></p><button class="ghost recharger" id="recharger" type="button" hidden></button></div>
         <button class="btn" id="csv" type="button">Exporter (CSV)</button>
       </div>
       <div class="tabs" role="tablist">

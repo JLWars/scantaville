@@ -36,7 +36,7 @@ function placer(lat, lon, nom, zoom) {
   $("centre-hint").textContent = nom ? `Zone centrée sur ${nom}. Clique ailleurs sur la carte pour la déplacer.` : `Zone centrée sur le point choisi (${lat.toFixed(4)}, ${lon.toFixed(4)}). Clique ailleurs pour la déplacer.`;
   majBouton();
 }
-function majBouton() { $("lancer").disabled = !centre || !groupesChoisis().length; }
+function majBouton() { majSource(); }
 
 // ------------------------------------------------------------------ recherche d'adresse (Base Adresse Nationale)
 let tSugg = null, sugg = [];
@@ -79,6 +79,22 @@ document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click"
   document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-checked", x === b));
   document.querySelectorAll(".opt").forEach(o => o.hidden = o.dataset.pour !== mode);
 }));
+const sourceGoogle = () => $("src-google").checked && gEtat && gEtat.cle;
+function majSource() {
+  const a = $("src-google").checked, k = gEtat && gEtat.cle;
+  $("g-opts").hidden = !a || !k; $("g-cle-form").hidden = !a || !!k;
+  if (!gEtat) return;
+  const reste = Math.max(0, gEtat.plafond - gEtat.recherche);
+  const nreq = groupesChoisis().reduce((t, g) => t + ({restauration: 3, beaute: 3, batiment: 3, garages: 2, commerces: 3, sante: 3, hebergement: 2, services: 3}[g] || 3), 0);
+  $("g-quota").textContent = a && k ? `Environ ${nreq} à ${nreq * 3} recherches Google pour ce scan. Il en reste ${reste} gratuites ce mois-ci (plafond ${gEtat.plafond}).`
+    : a ? "" : "Sources ouvertes seulement (Overture et Sirene) : tous les commerces, sans note Google.";
+  $("lancer").disabled = !centre || !groupesChoisis().length || (a && !k);
+}
+$("src-google").addEventListener("change", majSource);
+$("cle-scan-ok").addEventListener("click", async () => {
+  try { gEtat = await api("/api/google", {method: "PUT", body: JSON.stringify({cle: $("cle-scan").value})}); } catch (e) {}
+  majSource(); majGoogle();
+});
 const groupesChoisis = () => [...document.querySelectorAll("#groupes input:checked")].map(i => i.value);
 
 $("lancer").addEventListener("click", async () => {
@@ -87,6 +103,7 @@ $("lancer").addEventListener("click", async () => {
     const r = await api("/api/scans", {method: "POST", body: JSON.stringify({
       mode, lat: centre.lat, lon: centre.lon, rayon_m: +$("rayon").value, lieu,
       groupes: groupesChoisis(), chercher_site: $("chercher").checked, seuil_seo: +$("seuil").value, max_audits: +$("maxa").value || 25,
+      source: sourceGoogle() ? "google" : "ouvertes", note_min: +$("note-min").value, avis_min: +$("avis-min").value || 0,
     })});
     ouvrirScan(r.id);
     chargerHisto();
@@ -241,15 +258,23 @@ async function chargerResultats(s) {
   const libMode = s.mode === "sans_site" ? `entreprise${pl} sans site` : `site${pl} avec une note SEO ≤ ${s.options.seuil_seo}`;
   $("res-titre").textContent = `${nr} ${libMode}`;
   const sous = [];
-  if (c.entreprises != null) sous.push(`${c.entreprises} entreprises trouvées dans la zone (Overture ${c.overture ?? "?"}, Sirene ${c.sirene ?? "?"})`);
+  if (s.options.source === "google") {
+    if (c.entreprises != null) sous.push(`${c.entreprises} commerces actifs notés ${String(c.note_min).replace(".", ",")} ★ ou plus avec ${c.avis_min} avis ou plus sur Google Maps (${c.google_recherches} recherches Google), ${c.rattachees_sirene ?? 0} rattachés à Sirene`);
+    if (c.google_message) sous.push(c.google_message);
+  } else if (c.entreprises != null) sous.push(`${c.entreprises} entreprises trouvées dans la zone (Overture ${c.overture ?? "?"}, Sirene ${c.sirene ?? "?"})`);
   if (s.mode === "seo_faible" && c.sites_a_auditer != null) sous.push(`${c.audites || 0} site(s) audité(s) sur ${c.sites_a_auditer} avec un site`);
   if (c.sirene_tronque) sous.push("zone très dense : Sirene limité aux 1 500 premiers établissements, réduis le rayon pour tout voir");
   if (s.statut === "erreur") sous.push("Erreur : " + (s.erreur || ""));
   if (s.statut === "arrete" || s.statut === "interrompu") sous.push("scan arrêté avant la fin");
   sous.push(fdate(s.cree_le));
   $("res-sous").textContent = sous.join(" · ");
+  const aRech = resultats.filter(r => r.a_recharger || (r.google_place_id && !r.google)).map(r => r.id);
+  $("recharger").hidden = !aRech.length || !(gEtat && gEtat.cle) || (gEtat && gEtat.en_cours);
+  $("recharger").textContent = `Recharger les noms et notes Google (${aRech.length} appel${aRech.length > 1 ? "s" : ""}${gEtat ? ` sur ${Math.max(0, gEtat.plafond - gEtat.fiche)} restants ce mois` : ""})`;
+  $("recharger").onclick = () => demanderNotes(aRech);
   const liste = (vue === "retenues" ? ret : tot).slice().sort((a, b) =>
     s.mode === "seo_faible" ? ((a.seo ?? 999) - (b.seo ?? 999))
+      : s.options.source === "google" ? (b.retenue - a.retenue) || ((noteDe(b).a || 0) - (noteDe(a).a || 0)) || String(a.nom).localeCompare(b.nom, "fr")
       : (b.retenue - a.retenue) || (vuCarte(b) - vuCarte(a)) || String(a.nom).localeCompare(b.nom, "fr"));
   listeAffichee = liste;
   $("liste").innerHTML = liste.length ? liste.map(r => {
@@ -275,7 +300,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click
 }));
 $("voir-opp").addEventListener("change", () => scanCourant && chargerResultats(scanCourant));
 // ------------------------------------------------------------------ notes Google automatiques (quota gratuit)
-async function chargerGoogle() { try { gEtat = await api("/api/google"); } catch (e) { gEtat = null; } majGoogle(); }
+async function chargerGoogle() { try { gEtat = await api("/api/google"); } catch (e) { gEtat = null; } majGoogle(); if (typeof majSource === "function") majSource(); }
 function majGoogle() {
   const b = $("gbloc"); if (!b || !gEtat) return;
   const g = gEtat, reste = Math.max(0, g.plafond - g.recherche);
@@ -317,14 +342,16 @@ $("filtres").addEventListener("toggle", () => ecrireMem({filtresOuverts: $("filt
 // Export CSV de la liste affichée (onglet, filtres et case « opposées » compris), lisible par Excel
 $("csv").addEventListener("click", () => {
   const nomPl = p => (cfg && cfg.plateformes && cfg.plateformes[p]) || p;
-  const lignes = [["Nom", "Activité", "Adresse", "Code postal", "Commune", "Téléphone", "SIRET", "Raison sociale", "Créée le",
+  const lignes = [["Nom officiel (Sirene)", "Activité", "Adresse", "Code postal", "Commune", "Téléphone", "SIRET", "Raison sociale", "Créée le",
     "Situation du site", "Site", "Présence en ligne", "Fiabilité de la fiche", "Note SEO", "Note GEO", "Note globale", "Motif",
-    "Note Google relevée", "Nombre d'avis relevé", "Statut de vérification", "Remarque", "Ne pas démarcher"]];
+    "Fiche Google Maps", "Note Google relevée", "Nombre d'avis relevé", "Statut de vérification", "Remarque", "Ne pas démarcher"]];
   listeAffichee.forEach(r => {
     const v = r.verif || {};
-    lignes.push([r.nom, r.groupe_nom, r.adresse, r.code_postal, r.commune, r.telephone, r.siret, r.raison_sociale, r.date_creation,
+    const o = r.off || r;
+    lignes.push([r.nom_officiel || "", r.groupe_nom, o.adresse, o.code_postal, o.commune, o.telephone, r.siret, r.raison_sociale, r.date_creation,
       r.site_libelle, r.site_url, (r.plateformes || []).filter(p => EN_LIGNE.includes(p)).map(nomPl).concat((r.presence || "").split(",").map(x => x.trim()).filter(Boolean)).join(" / "),
       r.confiance != null ? String(r.confiance).replace(".", ",") : "", r.seo, r.geo, r.global_, r.motif,
+      r.google_place_id ? `https://www.google.com/maps/place/?q=place_id:${r.google_place_id}` : "",
       v.note_google != null ? String(v.note_google).replace(".", ",") : "", v.nb_avis ?? "",
       [v.existence, v.site, v.amelioration_seo ? "amélioration SEO" : null].filter(Boolean).join(" / "), v.note, r.opposition ? "oui" : ""]);
   });
@@ -496,7 +523,6 @@ function auditBlock(f) {
 // ------------------------------------------------------------------ démarrage
 (async () => {
   cfg = await api("/api/config");
-  verifierMaj();
   $("groupes").innerHTML = cfg.groupes.map(g => `<label class="tick"><input type="checkbox" value="${esc(g.cle)}" ${g.defaut ? "checked" : ""}> <span>${esc(g.nom)}</span></label>`).join("");
   $("groupes").addEventListener("change", majBouton);
   // Réglages et vue retrouvés tels qu'ils étaient à la dernière fermeture
@@ -508,6 +534,9 @@ function auditBlock(f) {
     if (f.maxa) $("maxa").value = f.maxa;
     if (typeof f.chercher === "boolean") $("chercher").checked = f.chercher;
     if (Array.isArray(f.groupes)) document.querySelectorAll("#groupes input").forEach(i => i.checked = f.groupes.includes(i.value));
+    if (typeof f.google === "boolean") $("src-google").checked = f.google;
+    if (f.note_min) $("note-min").value = f.note_min;
+    if (f.avis_min != null) $("avis-min").value = f.avis_min;
     if (f.mode) document.querySelector(`.seg button[data-mode="${f.mode}"]`)?.click();
   }
   majRayon(); majDuree();
@@ -518,10 +547,13 @@ function auditBlock(f) {
   if (m.vue) map.setView([m.vue[0], m.vue[1]], m.vue[2]);
   if (m.centre) { placer(m.centre.lat, m.centre.lon, m.centre.nom, false); if (m.centre.nom) $("q").value = m.centre.nom; }
   const sauverForm = () => ecrireMem({form: {mode, rayon: +$("rayon").value, seuil: +$("seuil").value, maxa: +$("maxa").value,
-    chercher: $("chercher").checked, groupes: groupesChoisis()}});
-  ["rayon", "seuil", "maxa", "chercher", "groupes"].forEach(id => $(id).addEventListener("change", sauverForm));
+    chercher: $("chercher").checked, groupes: groupesChoisis(), google: $("src-google").checked, note_min: $("note-min").value, avis_min: +$("avis-min").value}});
+  ["rayon", "seuil", "maxa", "chercher", "groupes", "src-google", "note-min", "avis-min"].forEach(id => $(id).addEventListener("change", sauverForm));
   document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", sauverForm));
+  verifierMaj();
   await chargerGoogle();
+  majSource();
+  $("groupes").addEventListener("change", majSource);
   await chargerHisto();
   const scans = await api("/api/scans");
   const enCours = scans.find(s => s.statut === "en_cours");
