@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scan ta ville</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <header class="top">
+      <h1>Scan ta ville</h1>
+      <span class="top-actions"><button id="maj" hidden title="Installe la nouvelle version. Tes scans, vérifications et réglages sont gardés.">Mettre à jour</button>
+      <button class="ghost" id="quit" title="Ferme le serveur local. Relance avec « Démarrer Scan ta ville ».">Arrêter</button></span>
+    </header>
+
+    <section class="panel" id="p-scan">
+      <div class="field search">
+        <label for="q">Aller à une adresse ou une ville</label>
+        <input id="q" type="search" placeholder="Ex. : Antibes, place Nationale" autocomplete="off">
+        <ul class="sugg" id="sugg" hidden></ul>
+      </div>
+
+      <div class="field">
+        <span class="lab">Je cherche</span>
+        <div class="seg" role="radiogroup" aria-label="Type de scan">
+          <button role="radio" aria-checked="true" data-mode="sans_site"><b>Entreprises sans site</b><small>aucun site, réseau social seul ou domaine mort</small></button>
+          <button role="radio" aria-checked="false" data-mode="seo_faible"><b>Sites au SEO faible</b><small>audit SEO &amp; GEO de chaque site</small></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="rayon">Rayon de la zone : <b id="rayon-v">500 m</b></label>
+        <input id="rayon" type="range" min="100" max="3000" step="50" value="500">
+        <p class="hint" id="centre-hint">Clique sur la carte pour placer le centre de la zone.</p>
+      </div>
+
+      <div class="field">
+        <span class="lab">Activités</span>
+        <div class="chk" id="groupes"></div>
+      </div>
+
+      <div class="field opt" data-pour="sans_site">
+        <label class="tick"><input type="checkbox" id="chercher" checked> <span>Chercher aussi un site non déclaré (domaines probables, plus lent)</span></label>
+      </div>
+      <div class="field opt" data-pour="seo_faible" hidden>
+        <label for="seuil">Retenir les sites dont la note SEO est au plus : <b id="seuil-v">50</b>/100</label>
+        <input id="seuil" type="range" min="20" max="80" step="5" value="50">
+        <label for="maxa">Nombre maximum de sites à auditer</label>
+        <input id="maxa" type="number" min="1" max="200" value="25">
+        <p class="hint" id="duree"></p>
+      </div>
+
+      <button class="go" id="lancer" disabled>Lancer le scan</button>
+      <p class="hint err" id="err" hidden></p>
+    </section>
+
+    <section class="panel" id="p-run" hidden>
+      <div class="run-h"><b id="run-titre">Scan en cours</b><button class="ghost" id="stop">Arrêter le scan</button></div>
+      <div class="prog"><i id="prog"></i></div>
+      <p class="hint" id="etape"></p>
+    </section>
+
+    <section class="panel res" id="p-res" hidden>
+      <div class="res-h">
+        <div><b id="res-titre"></b><p class="hint" id="res-sous"></p></div>
+        <button class="btn" id="csv" type="button">Exporter (CSV)</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-vue="retenues">Retenues <span id="n-ret">0</span></button>
+        <button role="tab" aria-selected="false" data-vue="toutes">Toutes <span id="n-tot">0</span></button>
+      </div>
+      <details class="filtres" id="filtres">
+        <summary>Filtres <span id="f-etat"></span></summary>
+        <div class="gbloc" id="gbloc"></div>
+        <div class="fgrid">
+          <label for="f-act">Activité<select id="f-act"><option value="">Toutes</option></select></label>
+          <label for="f-note">Note Google<select id="f-note">
+            <option value="">Toutes</option><option value="3.5">3,5 ou plus</option><option value="4">4 ou plus</option><option value="4.5">4,5 ou plus</option>
+            <option value="moins4">Moins de 4</option><option value="sans">Pas encore relevée</option>
+          </select></label>
+          <label for="f-avis">Nombre d'avis Google<select id="f-avis">
+            <option value="">Peu importe</option><option value="10">10 ou plus</option><option value="50">50 ou plus</option><option value="100">100 ou plus</option>
+          </select></label>
+          <label for="f-ligne">Présence en ligne<select id="f-ligne">
+            <option value="">Toutes</option>
+            <option value="ligne">Visible sur au moins une plateforme</option>
+            <option value="deux">Visible sur 2 plateformes ou plus</option>
+            <option value="meta">Page Facebook ou Instagram repérée</option>
+            <option value="aucune">Absente des plateformes</option>
+          </select></label>
+          <label for="f-fiab">Fiabilité de la fiche<select id="f-fiab">
+            <option value="">Toutes</option><option value="0.7">Bonne (0,7 et plus)</option><option value="0.9">Très bonne (0,9 et plus)</option>
+          </select></label>
+          <label for="f-age">Entreprise créée depuis<select id="f-age">
+            <option value="">Peu importe</option><option value="1">1 an ou plus</option><option value="3">3 ans ou plus</option><option value="10">10 ans ou plus</option>
+          </select></label>
+          <label for="f-situ" data-pour="sans_site">Situation du site<select id="f-situ">
+            <option value="">Toutes</option><option value="aucun_site">Aucun site</option><option value="reseau_social">Réseau social ou annuaire seulement</option>
+            <option value="domaine_mort">Domaine mort</option><option value="inaccessible">Site hors service</option>
+          </select></label>
+          <label for="f-seo" data-pour="seo_faible">Note SEO au plus : <b id="f-seo-v">100</b><input id="f-seo" type="range" min="0" max="100" step="5" value="100"></label>
+        </div>
+        <label class="tick small"><input type="checkbox" id="f-tel"> <span>Téléphone connu</span></label>
+        <label class="tick small"><input type="checkbox" id="f-siret"> <span>Inscrite dans Sirene (SIRET connu)</span></label>
+        <p class="hint">Plateformes : Facebook ou Instagram, Foursquare, Bing Maps, Uberall, d'après Overture. Note Google : demandée à Google (ci-dessus) ou relevée à la main depuis la fiche.</p>
+        <button class="ghost" id="f-raz" type="button">Effacer les filtres</button>
+      </details>
+      <label class="tick small"><input type="checkbox" id="voir-opp"> <span>Afficher les entreprises opposées à la prospection (<span id="n-opp">0</span>)</span></label>
+      <ol class="liste" id="liste"></ol>
+    </section>
+
+    <section class="panel hist">
+      <label for="histo">Scans précédents</label>
+      <div class="row2"><select id="histo"><option value="">Aucun scan pour l'instant</option></select><button class="ghost" id="nouveau">Nouveau scan</button></div>
+    </section>
+    <p class="foot">Données : © contributeurs OpenStreetMap (fond de carte), Overture Maps Foundation (lieux), Insee Sirene via l'API Recherche d'entreprises. Gratuit, sans compte.</p>
+  </aside>
+
+  <main class="mapwrap">
+    <div id="map" aria-label="Carte"></div>
+    <div class="legend" id="legend"></div>
+    <article class="fiche" id="fiche" hidden></article>
+  </main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
