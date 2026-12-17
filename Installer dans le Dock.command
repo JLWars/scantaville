@@ -49,6 +49,10 @@ for t in 16 32 128 256 512; do
   sips -z $t2 $t2 "$RACINE/mac/icone.png" --out "$ICONSET/icon_${t}x${t}@2x.png" >/dev/null 2>&1
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/applet.icns" 2>/dev/null || echo "(Icône par défaut : conversion impossible.)"
+# Les versions récentes de macOS prennent l'icône dans Assets.car : on le retire pour garder la nôtre
+rm -f "$APP/Contents/Resources/Assets.car"
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile applet" "$APP/Contents/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string applet" "$APP/Contents/Info.plist" 2>/dev/null
 rm -rf "$TMP"
 # Signature locale (obligatoire après avoir changé l'icône, sinon macOS refuse d'ouvrir l'app sans rien dire)
 codesign --force --deep -s - "$APP" >/dev/null 2>&1

@@ -21,7 +21,12 @@ app.mount("/static", StaticFiles(directory=os.path.join(ICI, "static")), name="s
 
 @app.get("/")
 def accueil():
-    return FileResponse(os.path.join(ICI, "static", "index.html"))
+    # Numéro de version ajouté aux liens : après une mise à jour, le navigateur recharge les nouveaux fichiers
+    v = mise_a_jour.version_locale()
+    html = open(os.path.join(ICI, "static", "index.html"), encoding="utf-8").read()
+    for f in ("app.js", "style.css", "leaflet/leaflet.js", "leaflet/leaflet.css"):
+        html = html.replace(f'/static/{f}"', f'/static/{f}?v={v}"')
+    return Response(html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/config")
