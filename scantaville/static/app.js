@@ -14,24 +14,41 @@ const api = async (url, opt = {}) => {
 const MEM = "scantaville.ecran";
 const lireMem = () => { try { return JSON.parse(localStorage.getItem(MEM)) || {}; } catch (e) { return {}; } };
 const ecrireMem = patch => { try { localStorage.setItem(MEM, JSON.stringify(Object.assign(lireMem(), patch))); } catch (e) {} };
-const COUL = {sans: "#b3261e", faible: "#c8371e", moyen: "#d98b00", ok: "#1f7a3d", gris: "#8a847c"};
+const COUL = {sans: "#0A6EBD", faible: "#0A6EBD", moyen: "#38BDF8", ok: "#0B1B33", gris: "#AFC2D6"};
+const LIB_MODE = {sans_site: "Entreprises sans site", seo_faible: "Sites au SEO faible"};
 
 let cfg = null, mode = "sans_site", centre = null, lieu = null, scanId = null, resultats = [], vue = "retenues", courant = null, poll = null;
 
 // ------------------------------------------------------------------ carte
-const map = L.map("map", {zoomControl: true}).setView([43.62, 7.1], 11);
+const map = L.map("map", {zoomControl: false}).setView([43.62, 7.1], 11);
+L.control.zoom({position: "topright", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer"}).addTo(map);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© contributeurs OpenStreetMap"}).addTo(map);
-const zone = L.circle([0, 0], {radius: 500, color: "#c8371e", weight: 2, fillOpacity: .06, dashArray: "6 4"});
-const centreMk = L.circleMarker([0, 0], {radius: 6, color: "#c8371e", fillColor: "#fff", fillOpacity: 1, weight: 3});
+const zone = L.circle([0, 0], {radius: 500, color: "#0A6EBD", weight: 2, fillColor: "#38BDF8", fillOpacity: .1, dashArray: "8 6", className: "zone-radar"});
+const centreMk = L.circleMarker([0, 0], {radius: 6, color: "#fff", fillColor: "#0A6EBD", fillOpacity: 1, weight: 3});
+// Anneaux intérieurs de la zone (effet radar), recalés à chaque changement de la zone
+const anneaux = [.66, .33].map(k => ({k, c: L.circle([0, 0], {radius: 1, interactive: false, color: "#7CC6F3", weight: 1, fill: false, dashArray: "2 5"})}));
+function syncZone() {
+  const on = map.hasLayer(zone), ll = zone.getLatLng(), r = zone.getRadius();
+  anneaux.forEach(a => { a.c.setLatLng(ll).setRadius(r * a.k); if (on) a.c.addTo(map); });
+  majChip();
+}
+function majChip() {
+  $("zchip").hidden = !centre;
+  $("zchip-r").textContent = $("rayon-v").textContent;
+  $("zchip-m").textContent = LIB_MODE[scanId && scanCourant ? scanCourant.mode : mode] || "";
+}
 const couche = L.layerGroup().addTo(map);
 map.on("moveend", () => { const c = map.getCenter(); ecrireMem({vue: [c.lat, c.lng, map.getZoom()]}); });
-map.on("click", e => { if (!$("p-scan").hidden) placer(e.latlng.lat, e.latlng.lng, null); });
+// Un clic sur la carte place la zone, sauf quand un scan est affiché (« Nouveau scan » libère la carte)
+map.on("click", e => { if (!scanId) placer(e.latlng.lat, e.latlng.lng, null); });
 
 function placer(lat, lon, nom, zoom) {
+  if (scanId) $("nouveau").click();
   centre = {lat, lon}; lieu = nom;
   zone.setLatLng([lat, lon]).setRadius(+$("rayon").value).addTo(map);
   centreMk.setLatLng([lat, lon]).addTo(map);
-  if (zoom) map.fitBounds(zone.getBounds(), {padding: [30, 30]});
+  syncZone();
+  if (zoom) map.fitBounds(zone.getBounds(), {paddingTopLeft: [30, 130], paddingBottomRight: [30, 30]});
   ecrireMem({centre: {lat, lon, nom}});
   $("centre-hint").textContent = nom ? `Zone centrée sur ${nom}. Clique ailleurs sur la carte pour la déplacer.` : `Zone centrée sur le point choisi (${lat.toFixed(4)}, ${lon.toFixed(4)}). Clique ailleurs pour la déplacer.`;
   majBouton();
@@ -68,7 +85,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".search")) $("s
 function majRayon() {
   const r = +$("rayon").value;
   $("rayon-v").textContent = r >= 1000 ? (r / 1000).toLocaleString("fr-FR") + " km" : r + " m";
-  zone.setRadius(r);
+  zone.setRadius(r); syncZone();
 }
 $("rayon").addEventListener("input", majRayon);
 $("seuil").addEventListener("input", () => $("seuil-v").textContent = $("seuil").value);
@@ -78,6 +95,7 @@ document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click"
   mode = b.dataset.mode;
   document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-checked", x === b));
   document.querySelectorAll(".opt").forEach(o => o.hidden = o.dataset.pour !== mode);
+  majChip();
 }));
 const sourceGoogle = () => $("src-google").checked && gEtat && gEtat.cle;
 function majSource() {
@@ -115,6 +133,8 @@ $("nouveau").addEventListener("click", () => {
   clearInterval(poll); scanId = null; resultats = []; couche.clearLayers(); fermerFiche(); ecrireMem({scan: null});
   $("p-scan").hidden = false; $("p-run").hidden = true; $("p-res").hidden = true; $("histo").value = ""; $("legend").innerHTML = "";
   if (centre) { zone.addTo(map); centreMk.addTo(map); }
+  $("centre-hint").textContent = "Clique sur la carte pour placer le centre de la zone.";
+  syncZone();
 });
 $("quit").addEventListener("click", async () => {
   if (!$("quit").dataset.sur) { $("quit").dataset.sur = "1"; $("quit").textContent = "Confirmer l'arrêt"; setTimeout(() => { delete $("quit").dataset.sur; $("quit").textContent = "Arrêter"; }, 4000); return; }
@@ -158,11 +178,19 @@ function alerteMaj(msg) {
 // ------------------------------------------------------------------ suivi d'un scan
 async function ouvrirScan(id, cadrer = true) {
   clearInterval(poll); scanId = id; fermerFiche(); ecrireMem({scan: id});
-  $("p-scan").hidden = true;
+  let premier = true;
   const tick = async () => {
     const s = await api(`/api/scans/${id}`);
     if (scanId !== id) return;
     zone.setLatLng([s.lat, s.lon]).setRadius(s.rayon_m).addTo(map); centreMk.setLatLng([s.lat, s.lon]).addTo(map);
+    if (premier) {
+      // Le formulaire reste visible : il reprend la zone du scan affiché, pour le relancer avec d'autres réglages
+      premier = false; scanCourant = s; centre = {lat: s.lat, lon: s.lon}; lieu = s.lieu;
+      $("rayon").value = s.rayon_m; $("rayon-v").textContent = s.rayon_m >= 1000 ? (s.rayon_m / 1000).toLocaleString("fr-FR") + " km" : s.rayon_m + " m";
+      $("centre-hint").textContent = "Zone du scan affiché. Pour en choisir une autre : « Nouveau scan », ou cherche une adresse.";
+      majBouton();
+    }
+    syncZone();
     const fini = s.statut !== "en_cours";
     $("p-run").hidden = fini;
     $("run-titre").textContent = (s.mode === "sans_site" ? "Recherche des entreprises sans site" : "Audit des sites de la zone") + (s.lieu ? " · " + s.lieu : "");
@@ -172,7 +200,7 @@ async function ouvrirScan(id, cadrer = true) {
     if (fini) clearInterval(poll);
   };
   await tick();
-  if (cadrer) map.fitBounds(zone.getBounds(), {padding: [30, 30]});
+  if (cadrer) map.fitBounds(zone.getBounds(), {paddingTopLeft: [30, 130], paddingBottomRight: [410, 30]});
   poll = setInterval(() => tick().catch(() => {}), 2500);
 }
 
@@ -286,7 +314,7 @@ async function chargerResultats(s) {
   const visibles = vue === "retenues" ? ret : tot;
   visibles.forEach(r => {
     if (r.lat == null) return;
-    const m = L.circleMarker([r.lat, r.lon], {radius: r.retenue ? 7 : 5, color: "#fff", weight: 1.5, fillColor: couleur(r, s), fillOpacity: .95});
+    const m = L.circleMarker([r.lat, r.lon], {radius: r.retenue ? 8 : 5, color: "#fff", weight: 2.5, fillColor: couleur(r, s), fillOpacity: .95});
     m.bindTooltip(`${esc(r.nom)} · ${esc(tagDe(r, s)[1])}`);
     m.on("click", () => ouvrirFiche(r.id));
     couche.addLayer(m);

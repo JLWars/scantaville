@@ -5,26 +5,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scan ta ville</title>
 <link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <div class="app">
   <aside class="side" id="side">
     <header class="top">
-      <h1>Scan ta ville</h1>
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-opacity=".45"/><circle cx="12" cy="12" r="5"/><path d="M12 12 L19 5" stroke="#fff"/><circle cx="16.5" cy="8.5" r="1.4" fill="#fff" stroke="none"/></svg></span>
+        <div><h1>Scan ta ville</h1><span class="live"><i></i>LOCAL · 127.0.0.1</span></div>
+      </div>
       <span class="top-actions"><button id="maj" hidden title="Installe la nouvelle version. Tes scans, vérifications et réglages sont gardés.">Mettre à jour</button>
       <button class="ghost" id="quit" title="Ferme le serveur local. Relance avec l'icône du Dock.">Arrêter</button></span>
     </header>
 
     <section class="panel" id="p-scan">
-      <div class="field search">
-        <label for="q">Aller à une adresse ou une ville</label>
-        <input id="q" type="search" placeholder="Ex. : Antibes, place Nationale" autocomplete="off">
-        <ul class="sugg" id="sugg" hidden></ul>
-      </div>
 
       <div class="field gsrc" id="gsrc">
-        <label class="tick"><input type="checkbox" id="src-google" checked> <span><b>Partir de Google Maps</b> : seulement les commerces actifs et bien notés</span></label>
+        <label class="gsw"><span class="num">01</span><span class="gtxt"><b>Partir de Google Maps</b><small>Commerces actifs et bien notés</small></span><input type="checkbox" id="src-google" role="switch" checked></label>
         <div class="g-opts" id="g-opts">
           <label for="note-min">Note minimale<select id="note-min"><option value="3.5">3,5 ★</option><option value="4" selected>4 ★</option><option value="4.5">4,5 ★</option></select></label>
           <label for="avis-min">Avis minimum<input id="avis-min" type="number" min="0" step="5" value="20"></label>
@@ -37,21 +38,21 @@
       </div>
 
       <div class="field">
-        <span class="lab">Je cherche</span>
+        <span class="lab"><span class="num">02</span>Je cherche</span>
         <div class="seg" role="radiogroup" aria-label="Type de scan">
-          <button role="radio" aria-checked="true" data-mode="sans_site"><b>Entreprises sans site</b><small>aucun site, réseau social seul ou domaine mort</small></button>
-          <button role="radio" aria-checked="false" data-mode="seo_faible"><b>Sites au SEO faible</b><small>audit SEO &amp; GEO de chaque site</small></button>
+          <button role="radio" aria-checked="true" data-mode="sans_site"><span class="ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.5 3 14.5 0 18"/><path d="M5 5l14 14"/></svg></span><b>Entreprises sans site</b><small>aucun site, réseau social seul ou domaine mort</small></button>
+          <button role="radio" aria-checked="false" data-mode="seo_faible"><span class="ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-6"/><path d="M3 21h18"/></svg></span><b>Sites au SEO faible</b><small>audit SEO &amp; GEO de chaque site</small></button>
         </div>
       </div>
 
       <div class="field">
-        <label for="rayon">Rayon de la zone : <b id="rayon-v">500 m</b></label>
+        <label for="rayon" class="lab-row"><span class="lab"><span class="num">03</span>Rayon de la zone</span><b id="rayon-v" class="mono">500 m</b></label>
         <input id="rayon" type="range" min="100" max="3000" step="50" value="500">
         <p class="hint" id="centre-hint">Clique sur la carte pour placer le centre de la zone.</p>
       </div>
 
       <div class="field">
-        <span class="lab">Activités</span>
+        <span class="lab"><span class="num">04</span>Activités</span>
         <div class="chk" id="groupes"></div>
       </div>
 
@@ -66,10 +67,28 @@
         <p class="hint" id="duree"></p>
       </div>
 
-      <button class="go" id="lancer" disabled>Lancer le scan</button>
+      <button class="go" id="lancer" disabled><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12 L18 7"/><circle cx="12" cy="12" r="1.5" fill="#fff"/></svg>Lancer le scan</span></button>
       <p class="hint err" id="err" hidden></p>
     </section>
 
+    <section class="panel hist">
+      <label for="histo">Scans précédents</label>
+      <div class="row2"><select id="histo"><option value="">Aucun scan pour l'instant</option></select><button class="ghost" id="nouveau">Nouveau scan</button></div>
+    </section>
+    <p class="foot">Données : © contributeurs OpenStreetMap (fond de carte), Overture Maps Foundation (lieux), Insee Sirene via l'API Recherche d'entreprises. Gratuit, sans compte.</p>
+  </aside>
+
+  <main class="mapwrap">
+    <div id="map" aria-label="Carte"></div>
+    <div class="mapsearch">
+      <div class="field search">
+        <label for="q" class="sr">Aller à une adresse ou une ville</label>
+        <input id="q" type="search" placeholder="Aller à une adresse ou une ville…" autocomplete="off">
+        <ul class="sugg" id="sugg" hidden></ul>
+      </div>
+    </div>
+    <div class="zchip" id="zchip" hidden><i></i><span class="mono">ZONE</span><b id="zchip-r"></b><span class="sep"></span><span id="zchip-m"></span></div>
+    <div class="respanel" id="respanel">
     <section class="panel" id="p-run" hidden>
       <div class="run-h"><b id="run-titre">Scan en cours</b><button class="ghost" id="stop">Arrêter le scan</button></div>
       <div class="prog"><i id="prog"></i></div>
@@ -125,15 +144,7 @@
       <ol class="liste" id="liste"></ol>
     </section>
 
-    <section class="panel hist">
-      <label for="histo">Scans précédents</label>
-      <div class="row2"><select id="histo"><option value="">Aucun scan pour l'instant</option></select><button class="ghost" id="nouveau">Nouveau scan</button></div>
-    </section>
-    <p class="foot">Données : © contributeurs OpenStreetMap (fond de carte), Overture Maps Foundation (lieux), Insee Sirene via l'API Recherche d'entreprises. Gratuit, sans compte.</p>
-  </aside>
-
-  <main class="mapwrap">
-    <div id="map" aria-label="Carte"></div>
+    </div>
     <div class="legend" id="legend"></div>
     <article class="fiche" id="fiche" hidden></article>
   </main>
