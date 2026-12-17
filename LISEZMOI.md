@@ -24,7 +24,7 @@ Ensuite, un clic sur l'icône du Dock :
 - démarre l'application en arrière-plan, **sans fenêtre de Terminal**, puis ouvre le navigateur ;
 - si l'application tourne déjà, installe la mise à jour éventuelle (sauf pendant un scan) puis rouvre simplement la page.
 
-Pour arrêter : bouton « Arrêter » dans l'application. Le journal de démarrage est dans `~/ScanTaVille/journal.txt`. Si tu déplaces le dossier ScanTaVille, relance `Installer dans le Dock.command` depuis son nouvel emplacement.
+Pour arrêter : bouton « Arrêter » dans l'application. Au premier clic, si macOS demande l'accès au dossier Documents, clique sur « Autoriser ». Les journaux de démarrage sont dans `~/ScanTaVille/journal.txt` et `~/ScanTaVille/lancement.txt`. Si tu déplaces le dossier ScanTaVille, relance `Installer dans le Dock.command` depuis son nouvel emplacement.
 
 **Si macOS refuse d'ouvrir le fichier** (« développeur non identifié ») : ouvre **Réglages Système > Confidentialité et sécurité**, descends jusqu'au message sur « Demarrer Scan ta ville.command », clique sur **Ouvrir quand même**, puis relance.
 
