@@ -14,6 +14,18 @@ Tout tourne sur ton PC. Aucun compte, aucune clé, aucun abonnement.
 3. **Première ouverture** : clic droit (ou Ctrl + clic) sur **`Demarrer Scan ta ville.command`**, puis **Ouvrir**, puis **Ouvrir** dans l'alerte. Le premier lancement installe les modules et le navigateur d'analyse : environ 5 minutes et 300 Mo.
 4. Ensuite, un simple double-clic suffit.
 
+## Icône dans le Dock, avec mise à jour automatique (Mac)
+
+Double-clic sur **`Installer dans le Dock.command`** (une seule fois). Il crée l'application **Scan ta ville** dans le dossier Applications de ton dossier personnel et ajoute son icône au Dock.
+
+Ensuite, un clic sur l'icône du Dock :
+
+- vérifie s'il existe une nouvelle version et l'installe toute seule (sans Internet, la version actuelle démarre) ;
+- démarre l'application en arrière-plan, **sans fenêtre de Terminal**, puis ouvre le navigateur ;
+- si l'application tourne déjà, installe la mise à jour éventuelle (sauf pendant un scan) puis rouvre simplement la page.
+
+Pour arrêter : bouton « Arrêter » dans l'application. Le journal de démarrage est dans `~/ScanTaVille/journal.txt`. Si tu déplaces le dossier ScanTaVille, relance `Installer dans le Dock.command` depuis son nouvel emplacement.
+
 **Si macOS refuse d'ouvrir le fichier** (« développeur non identifié ») : ouvre **Réglages Système > Confidentialité et sécurité**, descends jusqu'au message sur « Demarrer Scan ta ville.command », clique sur **Ouvrir quand même**, puis relance.
 
 **Si le Mac dit que le fichier n'a pas les droits d'exécution**, ou si rien ne marche, utilise le Terminal (Applications > Utilitaires > Terminal). Colle cette ligne, puis appuie sur Entrée :
@@ -34,7 +46,7 @@ Installe Python depuis python.org, puis clic droit sur `Demarrer Scan ta ville.c
 
 ## Utilisation
 
-- **Démarrer** : double-clic sur `Demarrer Scan ta ville.command` (Mac) ou `.cmd` (Windows). Le navigateur s'ouvre sur http://127.0.0.1:8765. L'application n'est accessible que depuis ton PC.
+- **Démarrer** : clic sur l'icône Scan ta ville du Dock (Mac, voir plus haut), double-clic sur `Demarrer Scan ta ville.command` (Mac) ou `.cmd` (Windows). Le navigateur s'ouvre sur http://127.0.0.1:8765. L'application n'est accessible que depuis ton PC.
 - **Arrêter** : bouton « Arrêter » en haut à gauche de l'application, ou fermer la fenêtre du Terminal.
 - **Scanner** : tape une ville ou une adresse, ou clique sur la carte. Règle le rayon, coche les activités, choisis « Entreprises sans site » ou « Sites au SEO faible », puis « Lancer le scan ».
 - **Filtres** : dans la liste des résultats, le bloc « Filtres » trie sans relancer le scan : activité, présence en ligne (Facebook ou Instagram, Foursquare, Bing Maps, Uberall, d'après Overture), fiabilité de la fiche, ancienneté de l'entreprise, téléphone connu, inscription dans Sirene, situation du site ou note SEO maximale. L'export CSV reprend exactement la liste affichée. Les étoiles et avis Google ne sont pas disponibles : aucune source gratuite et autorisée ne les fournit.
