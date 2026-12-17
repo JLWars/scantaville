@@ -13,38 +13,31 @@ xattr -dr com.apple.quarantine "$RACINE" 2>/dev/null
 chmod +x "$RACINE/mac/lancer.sh" "$RACINE/Demarrer Scan ta ville.command" 2>/dev/null
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" || { echo "Impossible de créer $APP"; pause_fin; exit 1; }
+mkdir -p "$HOME/Applications" "$HOME/ScanTaVille"
 
-# Le programme de l'icône appelle mac/lancer.sh du dossier : les mises à jour s'appliquent sans refaire l'icône.
-cat >"$APP/Contents/MacOS/ScanTaVille" <<EOF
-#!/bin/bash
+# Petite application AppleScript (outil fourni par macOS) : macOS la reconnaît comme une vraie app,
+# demande proprement l'accès au dossier Documents, et elle se ferme dès que la page est ouverte.
+# Elle appelle mac/lancer.sh du dossier : les mises à jour s'appliquent sans refaire l'icône.
 LANCEUR="$RACINE/mac/lancer.sh"
-if [ ! -f "\$LANCEUR" ]; then
-  /usr/bin/osascript -e 'display alert "Scan ta ville" message "Le dossier ScanTaVille a été déplacé ou supprimé. Double-clique sur « Installer dans le Dock.command » dans son nouvel emplacement." as warning'
-  exit 1
-fi
-exec /bin/bash "\$LANCEUR"
+SCRIPT_AS="$(mktemp -t scantaville).applescript"
+LANCEUR_AS=${LANCEUR//\\/\\\\}; LANCEUR_AS=${LANCEUR_AS//\"/\\\"}
+cat >"$SCRIPT_AS" <<EOF
+set lanceur to "$LANCEUR_AS"
+try
+	do shell script "test -f " & quoted form of lanceur
+on error
+	display alert "Scan ta ville" message "Le dossier ScanTaVille a ete deplace ou supprime. Double-clique sur Installer dans le Dock.command dans son nouvel emplacement." as warning
+	return
+end try
+try
+	do shell script "/bin/bash " & quoted form of lanceur & " </dev/null >>\$HOME/ScanTaVille/lancement.txt 2>&1"
+end try
 EOF
-chmod +x "$APP/Contents/MacOS/ScanTaVille"
-
-cat >"$APP/Contents/Info.plist" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>Scan ta ville</string>
-  <key>CFBundleDisplayName</key><string>Scan ta ville</string>
-  <key>CFBundleIdentifier</key><string>fr.siteo.scantaville</string>
-  <key>CFBundleExecutable</key><string>ScanTaVille</string>
-  <key>CFBundleIconFile</key><string>icone</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>10.13</string>
-  <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-EOF
+osacompile -o "$APP" "$SCRIPT_AS" || { echo "Impossible de créer l'application."; pause_fin; exit 1; }
+rm -f "$SCRIPT_AS"
+defaults write "$APP/Contents/Info" CFBundleIdentifier fr.siteo.scantaville
+defaults write "$APP/Contents/Info" CFBundleName "Scan ta ville"
+plutil -convert xml1 "$APP/Contents/Info.plist" 2>/dev/null
 
 # Icône : conversion du PNG en .icns avec les outils fournis par macOS
 TMP="$(mktemp -d)"
@@ -55,15 +48,19 @@ for t in 16 32 128 256 512; do
   t2=$((t * 2))
   sips -z $t2 $t2 "$RACINE/mac/icone.png" --out "$ICONSET/icon_${t}x${t}@2x.png" >/dev/null 2>&1
 done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/icone.icns" 2>/dev/null || echo "(Icône par défaut : conversion impossible.)"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/applet.icns" 2>/dev/null || echo "(Icône par défaut : conversion impossible.)"
 rm -rf "$TMP"
+# Signature locale (obligatoire après avoir changé l'icône, sinon macOS refuse d'ouvrir l'app sans rien dire)
+codesign --force --deep -s - "$APP" >/dev/null 2>&1
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1
 
 # Ajout au Dock (une seule fois)
 URL_APP="file://${APP// /%20}/"
 if defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "Scan%20ta%20ville.app"; then
-  echo "L'icône est déjà dans le Dock."
+  echo "L'icône est déjà dans le Dock (mise à jour)."
+  killall Dock
 else
   defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$URL_APP</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
   killall Dock
@@ -76,5 +73,7 @@ echo " C'est prêt. Clique sur l'icône Scan ta ville du Dock :"
 echo " l'application se met à jour toute seule puis s'ouvre"
 echo " dans le navigateur, sans fenêtre de Terminal."
 echo " Elle est aussi dans le Launchpad et dans Spotlight."
+echo " Au premier clic, si macOS demande l'accès au dossier"
+echo " Documents, clique sur « Autoriser »."
 echo "============================================================"
 pause_fin
