@@ -57,6 +57,13 @@ rm -rf "$TMP"
 # Signature locale (obligatoire après avoir changé l'icône, sinon macOS refuse d'ouvrir l'app sans rien dire)
 codesign --force --deep -s - "$APP" >/dev/null 2>&1
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+# Icône posée aussi comme « icône personnalisée » (comme un copier-coller dans Lire les informations) :
+# c'est elle que le Dock affiche, même quand macOS ignore l'icône interne de l'app.
+ICONE_PNG="$RACINE/mac/icone.png" APP_CHEMIN="$APP" osascript -l JavaScript -e '
+ObjC.import("AppKit");
+const env = $.NSProcessInfo.processInfo.environment;
+const img = $.NSImage.alloc.initWithContentsOfFile(env.objectForKey("ICONE_PNG"));
+$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img, env.objectForKey("APP_CHEMIN"), 0);' >/dev/null 2>&1 || echo "(Icône personnalisée impossible à poser.)"
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1
 
