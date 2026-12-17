@@ -67,16 +67,25 @@ $.NSWorkspace.sharedWorkspace.setIconForFileOptions(img, env.objectForKey("APP_C
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1
 
-# Ajout au Dock (une seule fois)
 URL_APP="file://${APP// /%20}/"
+# Ajout au Dock. Une ancienne entrée est retirée puis remise, sinon le Dock garde l'ancienne image.
+touch "$APP"
+DOCK_PLIST="$(mktemp -t dock).plist"
+if defaults export com.apple.dock "$DOCK_PLIST" 2>/dev/null; then
+  PB=/usr/libexec/PlistBuddy; i=0; retire=0
+  while u=$($PB -c "Print :persistent-apps:$i:tile-data:file-data:_CFURLString" "$DOCK_PLIST" 2>/dev/null) || $PB -c "Print :persistent-apps:$i" "$DOCK_PLIST" >/dev/null 2>&1; do
+    if [[ "$u" == *"Scan%20ta%20ville.app"* ]] && $PB -c "Delete :persistent-apps:$i" "$DOCK_PLIST"; then retire=1; else i=$((i + 1)); fi
+  done
+  [ "$retire" = 1 ] && defaults import com.apple.dock "$DOCK_PLIST"
+fi
+rm -f "$DOCK_PLIST"
 if defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "Scan%20ta%20ville.app"; then
-  echo "L'icône est déjà dans le Dock (mise à jour)."
-  killall Dock
+  echo "L'icône est déjà dans le Dock."
 else
   defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$URL_APP</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
-  killall Dock
   echo "Icône ajoutée au Dock."
 fi
+killall Dock
 
 echo
 echo "============================================================"
