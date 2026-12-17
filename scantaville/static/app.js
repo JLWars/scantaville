@@ -119,7 +119,7 @@ $("nouveau").addEventListener("click", () => {
 $("quit").addEventListener("click", async () => {
   if (!$("quit").dataset.sur) { $("quit").dataset.sur = "1"; $("quit").textContent = "Confirmer l'arrêt"; setTimeout(() => { delete $("quit").dataset.sur; $("quit").textContent = "Arrêter"; }, 4000); return; }
   try { await api("/api/arreter", {method: "POST"}); } catch(e) {}
-  document.body.innerHTML = '<p style="padding:40px;font-size:18px">Scan ta ville est arrêté. Pour le relancer : clic sur l'icône Scan ta ville du Dock (ou double-clic sur « Démarrer Scan ta ville »).</p>';
+  document.body.innerHTML = '<p style="padding:40px;font-size:18px">Scan ta ville est arrêté. Pour le relancer : clic sur l’icône Scan ta ville du Dock (ou double-clic sur « Démarrer Scan ta ville »).</p>';
 });
 
 // ------------------------------------------------------------------ mise à jour en un clic
