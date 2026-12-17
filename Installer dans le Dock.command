@@ -57,19 +57,35 @@ rm -rf "$TMP"
 # Signature locale (obligatoire après avoir changé l'icône, sinon macOS refuse d'ouvrir l'app sans rien dire)
 codesign --force --deep -s - "$APP" >/dev/null 2>&1
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+# Icône posée aussi comme « icône personnalisée » (comme un copier-coller dans Lire les informations) :
+# c'est elle que le Dock affiche, même quand macOS ignore l'icône interne de l'app.
+ICONE_PNG="$RACINE/mac/icone.png" APP_CHEMIN="$APP" osascript -l JavaScript -e '
+ObjC.import("AppKit");
+const env = $.NSProcessInfo.processInfo.environment;
+const img = $.NSImage.alloc.initWithContentsOfFile(env.objectForKey("ICONE_PNG"));
+$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img, env.objectForKey("APP_CHEMIN"), 0);' >/dev/null 2>&1 || echo "(Icône personnalisée impossible à poser.)"
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1
 
-# Ajout au Dock (une seule fois)
 URL_APP="file://${APP// /%20}/"
+# Ajout au Dock. Une ancienne entrée est retirée puis remise, sinon le Dock garde l'ancienne image.
+touch "$APP"
+DOCK_PLIST="$(mktemp -t dock).plist"
+if defaults export com.apple.dock "$DOCK_PLIST" 2>/dev/null; then
+  PB=/usr/libexec/PlistBuddy; i=0; retire=0
+  while u=$($PB -c "Print :persistent-apps:$i:tile-data:file-data:_CFURLString" "$DOCK_PLIST" 2>/dev/null) || $PB -c "Print :persistent-apps:$i" "$DOCK_PLIST" >/dev/null 2>&1; do
+    if [[ "$u" == *"Scan%20ta%20ville.app"* ]] && $PB -c "Delete :persistent-apps:$i" "$DOCK_PLIST"; then retire=1; else i=$((i + 1)); fi
+  done
+  [ "$retire" = 1 ] && defaults import com.apple.dock "$DOCK_PLIST"
+fi
+rm -f "$DOCK_PLIST"
 if defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "Scan%20ta%20ville.app"; then
-  echo "L'icône est déjà dans le Dock (mise à jour)."
-  killall Dock
+  echo "L'icône est déjà dans le Dock."
 else
   defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$URL_APP</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
-  killall Dock
   echo "Icône ajoutée au Dock."
 fi
+killall Dock
 
 echo
 echo "============================================================"
