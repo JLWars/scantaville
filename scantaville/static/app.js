@@ -119,7 +119,7 @@ $("nouveau").addEventListener("click", () => {
 $("quit").addEventListener("click", async () => {
   if (!$("quit").dataset.sur) { $("quit").dataset.sur = "1"; $("quit").textContent = "Confirmer l'arrêt"; setTimeout(() => { delete $("quit").dataset.sur; $("quit").textContent = "Arrêter"; }, 4000); return; }
   try { await api("/api/arreter", {method: "POST"}); } catch(e) {}
-  document.body.innerHTML = '<p style="padding:40px;font-size:18px">Scan ta ville est arrêté. Pour le relancer : double-clic sur « Démarrer Scan ta ville ».</p>';
+  document.body.innerHTML = '<p style="padding:40px;font-size:18px">Scan ta ville est arrêté. Pour le relancer : clic sur l'icône Scan ta ville du Dock (ou double-clic sur « Démarrer Scan ta ville »).</p>';
 });
 
 // ------------------------------------------------------------------ mise à jour en un clic
@@ -135,7 +135,7 @@ $("maj").addEventListener("click", async () => {
   try { avant = (await api("/api/version")).version; await api("/api/maj", {method: "POST"}); }
   catch (e) { alerteMaj(e.message, true); return; }
   const voile = document.createElement("div"); voile.className = "maj-voile";
-  voile.innerHTML = '<div><b>Mise à jour en cours…</b><p id="maj-etape">Préparation…</p><p class="muted">Ne ferme pas la fenêtre du Terminal. La page se recharge toute seule.</p></div>';
+  voile.innerHTML = '<div><b>Mise à jour en cours…</b><p id="maj-etape">Préparation…</p><p class="muted">Ne ferme pas cette page : elle se recharge toute seule.</p></div>';
   document.body.appendChild(voile);
   const t0 = Date.now();
   const suivre = setInterval(async () => {
@@ -145,7 +145,7 @@ $("maj").addEventListener("click", async () => {
       if (v.erreur) { clearInterval(suivre); voile.remove(); alerteMaj(v.erreur, true); return; }
       if (v.etape && $("maj-etape")) $("maj-etape").textContent = v.etape;
     } catch (e) { if ($("maj-etape")) $("maj-etape").textContent = "Redémarrage…"; }
-    if (Date.now() - t0 > 600000) { clearInterval(suivre); voile.querySelector("div").innerHTML = "<b>La mise à jour prend trop de temps.</b><p>Ferme la fenêtre du Terminal puis relance « Démarrer Scan ta ville ». Tes données sont intactes.</p>"; }
+    if (Date.now() - t0 > 600000) { clearInterval(suivre); voile.querySelector("div").innerHTML = "<b>La mise à jour prend trop de temps.</b><p>Clique sur « Arrêter », puis relance Scan ta ville depuis le Dock. Tes données sont intactes.</p>"; }
   }, 1500);
 });
 function alerteMaj(msg) {

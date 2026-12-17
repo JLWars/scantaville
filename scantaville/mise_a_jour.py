@@ -69,7 +69,7 @@ def _installer(zip_octets):
             shutil.copyfileobj(src, dst)
         # Remplacement atomique : le lanceur en cours d'exécution n'est pas perturbé
         os.replace(tmp, cible)
-        if rel.endswith(".command") or (z.getinfo(n).external_attr >> 16) & 0o111:
+        if rel.endswith((".command", ".sh")) or (z.getinfo(n).external_attr >> 16) & 0o111:
             os.chmod(cible, 0o755)
 
     nouveau_req = open(os.path.join(RACINE, "requirements.txt"), "rb").read()
@@ -107,3 +107,30 @@ def lancer():
         return
     _etat.update(en_cours=True, erreur=None, etape="Préparation…")
     threading.Thread(target=_travail, daemon=True).start()
+
+
+def auto():
+    """Mise à jour sans fenêtre, au lancement depuis le Dock : installe la nouvelle version si elle existe.
+
+    Ne relance rien : le lanceur démarre ensuite l'application normalement. Sans Internet, ne fait rien.
+    Code de sortie : 0 rien à faire ou mise à jour faite, 1 échec (la version actuelle reste en place).
+    """
+    v = verifier()
+    if not v.get("dispo"):
+        print(f"Version {v['locale']} : à jour." if v.get("distante") else "Mise à jour non vérifiée (pas de connexion).")
+        return 0
+    print(f"Mise à jour {v['locale']} -> {v['distante']}…", flush=True)
+    try:
+        url = f"{ESSAI}/paquet.zip" if ESSAI else f"https://codeload.github.com/{DEPOT}/zip/refs/heads/{BRANCHE}"
+        r = requests.get(url, headers=UA, timeout=120)
+        r.raise_for_status()
+        _installer(r.content)
+    except Exception as e:
+        print(f"La mise à jour a échoué, la version actuelle est gardée : {e}")
+        return 1
+    print(f"Version {version_locale()} installée.")
+    return 0
+
+
+if __name__ == "__main__" and "--auto" in sys.argv:
+    sys.exit(auto())
